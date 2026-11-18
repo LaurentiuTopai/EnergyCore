@@ -10,6 +10,8 @@ import Dashboard from './components/Dashboard';
 import AdminPanel from './components/AdminPanel';
 import ServerStatusModal from './components/ServerStatusModal';
 import Toast from './components/Toast';
+import EnergyChart from './components/EnergyChart';
+
 
 export default function App() {
   const [serverUrl]     = useState('http://localhost:8000');
@@ -126,7 +128,9 @@ export default function App() {
 
   const pageTitle =
     activeView === 'dashboard' ? 'Prezentare Generala' :
-    activeView === 'admin'     ? 'Panou Administrare'  : 'Prezentare Generala';
+    activeView === 'admin'     ? 'Panou Administrare'  :
+    activeView === 'consum'    ? 'Consum Energetic'    : 'Prezentare Generala';
+
 
   const userInitials = user?.email
     ? user.email.substring(0, 2).toUpperCase()
@@ -211,7 +215,13 @@ export default function App() {
             <span>Prezentare Generala</span>
           </button>
           <button className="nav-item"><Network /><span>Retea</span></button>
-          <button className="nav-item"><BarChart3 /><span>Rapoarte</span></button>
+          <button
+            className={`nav-item${activeView === 'consum' ? ' active' : ''}`}
+            onClick={() => navigate('consum')}
+          >
+            <BarChart3 />
+            <span>Consum Energetic</span>
+          </button>
 
           {user.role === 'Admin' && (
             <>
@@ -320,6 +330,8 @@ export default function App() {
 
           {activeView === 'admin' ? (
             <AdminPanel serverUrl={serverUrl} showToast={showToast} />
+          ) : activeView === 'consum' ? (
+            <EnergyChart user={user} serverUrl={serverUrl} showToast={showToast} />
           ) : (
             <Dashboard
               user={user}

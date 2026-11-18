@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ShieldCheck, Users, Cpu, RefreshCw, Trash2, Edit, Save, X, MousePointerClick
+  ShieldCheck, Users, Cpu, RefreshCw, Trash2, Edit, Save, X, MousePointerClick, Activity
 } from 'lucide-react';
+import SensorDashboard from './SensorDashboard';
+
 
 export default function AdminPanel({ serverUrl, showToast }) {
   const [activeTab, setActiveTab]   = useState('users');
@@ -119,15 +121,29 @@ export default function AdminPanel({ serverUrl, showToast }) {
             <Cpu style={{ width: 14 }} />
             Dispozitive
           </button>
+          <button
+            onClick={() => setActiveTab('sensors')}
+            className={activeTab === 'sensors' ? 'btn-primary' : 'btn-ghost'}
+            style={activeTab !== 'sensors' ? { color: '#6d9288', padding: '8px 14px', fontSize: 12 } : { fontSize: 12 }}
+          >
+            <Activity style={{ width: 14 }} />
+            Senzori
+          </button>
         </div>
 
-        <button className="btn-secondary" onClick={fetchData} disabled={loading} style={{ fontSize: 12 }}>
-          <RefreshCw style={{ width: 13, ...(loading ? { animation: 'spin 1s linear infinite' } : {}) }} />
-          Reimprospateaza
-        </button>
+        {activeTab !== 'sensors' && (
+          <button className="btn-secondary" onClick={fetchData} disabled={loading} style={{ fontSize: 12 }}>
+            <RefreshCw style={{ width: 13, ...(loading ? { animation: 'spin 1s linear infinite' } : {}) }} />
+            Reimprospateaza
+          </button>
+        )}
       </div>
 
-      {/* Main 3-col grid */}
+      {/* Sensor tab renders its own full layout */}
+      {activeTab === 'sensors' ? (
+        <SensorDashboard />
+      ) : (
+      /* Main 3-col grid */
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 16 }}>
 
         {/* Table panel */}
@@ -317,6 +333,8 @@ export default function AdminPanel({ serverUrl, showToast }) {
           )}
         </div>
       </div>
+
+      )}
 
       <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
     </div>

@@ -22,7 +22,27 @@ frontend/       - interfata React (Vite)
 
 ## Deployment
 
+### Assignment 1
+
 ![DeployDiagram](./DeployDiagram.drawio.png)
+
+### Assignment 2
+
+![DeployDiagramAssignment2](./assignment2.drawio.png)
+
+## Interfata
+
+### Panou Admin
+
+![Panou Admin](./poze/Panou_Admin.png)
+
+![Panou Admin 2](./poze/Panou_Admin2.png)
+
+![Panou Admin 3](./poze/Panou_Admin3.png)
+
+### Grafic senzori
+
+![Graf senzori proprii](./poze/Graf_senzori_Propri.png)
 
 ## Rulare
 

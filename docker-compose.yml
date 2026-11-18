@@ -52,8 +52,10 @@ services:
       DB_USER: laurentiu
       DB_PASSWORD: omniscient_pe_htb
       DB_NAME: Users
+      KAFKA_BROKER: kafka:9092
     depends_on:
       - user-db
+      - kafka
 
   # --- DEVICE SERVICE & DATABASE ---
   device-db:
@@ -79,8 +81,10 @@ services:
       DB_USER: laurentiu
       DB_PASSWORD: omniscient_pe_htb
       DB_NAME: Devices
+      KAFKA_BROKER: kafka:9092
     depends_on:
       - device-db
+      - kafka
 
   # --- API GATEWAY ---
   api-gateway:
@@ -108,7 +112,71 @@ services:
     depends_on:
       - api-gateway
 
+  # --- KAFKA STACK ---
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper_container
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka_container
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    depends_on:
+      - zookeeper
+
+  # --- MONITORING SERVICE & DATABASE ---
+  monitoring-db:
+    image: postgres:15-alpine
+    container_name: monitoring_postgres_container
+    environment:
+      POSTGRES_USER: laurentiu
+      POSTGRES_PASSWORD: omniscient_pe_htb
+      POSTGRES_DB: Monitoring
+    ports:
+      - "5436:5432"
+    volumes:
+      - monitoring_data:/var/lib/postgresql/data
+
+  monitoring-service:
+    build: ./monitoring-service
+    container_name: monitoring_service_container
+    ports:
+      - "8084:8084"
+    environment:
+      DB_HOST: monitoring-db
+      DB_PORT: 5432
+      DB_USER: laurentiu
+      DB_PASSWORD: omniscient_pe_htb
+      DB_NAME: Monitoring
+      KAFKA_BROKER: kafka:9092
+    depends_on:
+      - monitoring-db
+      - kafka
+
+  # --- DEVICE DATA SIMULATOR ---
+  device-data-simulator:
+    build: ./device-data-simulator
+    container_name: device_simulator_container
+    environment:
+      KAFKA_BROKER: kafka:9092
+      SEND_INTERVAL: "5"
+    depends_on:
+      - kafka
+
 volumes:
   auth_data:
   user_data:
   device_data:
+  monitoring_data:

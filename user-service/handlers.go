@@ -33,11 +33,18 @@ func createOrUpdateProfileHandler(w http.ResponseWriter,r *http.Request){
 		http.Error(w,"Eroare la formatul body-ului",http.StatusBadRequest)
 		return
 	}
-	err = insertUser(userID,req.Nume,req.Prenume,req.Adresa,req.Varsta)
-	if err!= nil{
-		http.Error(w,"Eroare la salvare in DB",http.StatusInternalServerError)
+	err = insertUser(userID, req.Nume, req.Prenume, req.Adresa, req.Varsta)
+	if err != nil {
+		http.Error(w, "Eroare la salvare in DB", http.StatusInternalServerError)
 		return
 	}
+
+	// Publica evenimentul pe Kafka
+	go PublishUserEvent("created", userID, map[string]interface{}{
+		"user_id": userID, "nume": req.Nume, "prenume": req.Prenume,
+		"adresa": req.Adresa, "varsta": req.Varsta,
+	})
+
 	w.WriteHeader(http.StatusCreated)
 	w.Write([]byte("Profil salvat cu succes!"))
 }
@@ -88,6 +95,12 @@ func updateProfileHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Publica evenimentul pe Kafka
+	go PublishUserEvent("updated", userID, map[string]interface{}{
+		"user_id": userID, "nume": req.Nume, "prenume": req.Prenume,
+		"adresa": req.Adresa, "varsta": req.Varsta,
+	})
+
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Profil actualizat cu succes!"))
 }
@@ -109,6 +122,9 @@ func deleteProfileHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
+
+	// Publica evenimentul pe Kafka
+	go PublishUserEvent("deleted", userID, map[string]interface{}{"user_id": userID})
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Profil sters cu succes!"))
@@ -139,6 +155,9 @@ func deleteUserByIDHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Publica evenimentul pe Kafka (admin delete)
+	go PublishUserEvent("deleted", id, map[string]interface{}{"user_id": id, "deleted_by": "admin"})
+
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Utilizator sters cu succes!"))
 }
@@ -162,6 +181,12 @@ func updateUserByIDHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
+
+	// Publica evenimentul pe Kafka (admin update)
+	go PublishUserEvent("updated", id, map[string]interface{}{
+		"user_id": id, "nume": req.Nume, "prenume": req.Prenume,
+		"adresa": req.Adresa, "varsta": req.Varsta, "updated_by": "admin",
+	})
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Utilizator actualizat cu succes!"))

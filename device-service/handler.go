@@ -38,6 +38,12 @@ func createDeviceHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Publica evenimentul pe Kafka
+	go PublishDeviceEvent("created", 0, userID, map[string]interface{}{
+		"user_id": userID, "name": req.Name,
+		"max_hourly_energy_consumption": req.MaxHourlyEnergyConsumption,
+	})
+
 	w.WriteHeader(http.StatusCreated)
 	w.Write([]byte("Dispozitiv adaugat cu succes!"))
 }
@@ -95,6 +101,13 @@ func updateDeviceHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Publica evenimentul pe Kafka
+	go PublishDeviceEvent("updated", id, userID, map[string]interface{}{
+		"device_id": id, "user_id": userID, "name": req.Name,
+		"max_hourly_energy_consumption": req.MaxHourlyEnergyConsumption,
+		"updated_by_admin": userRole == "Admin",
+	})
+
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Dispozitiv actualizat cu succes!"))
 }
@@ -121,6 +134,12 @@ func deleteDeviceHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
+
+	// Publica evenimentul pe Kafka
+	go PublishDeviceEvent("deleted", id, userID, map[string]interface{}{
+		"device_id": id, "user_id": userID,
+		"deleted_by_admin": userRole == "Admin",
+	})
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Dispozitiv sters cu succes!"))

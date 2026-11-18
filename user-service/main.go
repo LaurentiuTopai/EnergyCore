@@ -10,6 +10,7 @@ import (
 
 func main() {
 	initDB()
+	InitKafkaProducer()
 
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
