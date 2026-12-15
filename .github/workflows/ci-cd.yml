@@ -85,24 +85,15 @@ jobs:
   deploy:
     needs: [go, frontend, integration]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    env:
-      VM_HOST: ${{ secrets.VM_HOST }}
+    # Runner instalat pe VM-ul Azure: se conecteaza el catre GitHub, deci portul 22 ramane inchis.
+    runs-on: self-hosted
     steps:
-      - name: Skip (secretele VM nu sunt setate)
-        if: env.VM_HOST == ''
-        run: echo "VM_HOST lipseste, deploy sarit"
-      - if: env.VM_HOST != ''
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.VM_HOST }}
-          username: ${{ secrets.VM_USER }}
-          key: ${{ secrets.VM_SSH_KEY }}
-          script: |
-            set -e
-            cd ~/app
-            git fetch --all
-            git reset --hard origin/main
-            docker compose up -d --build --remove-orphans
-            docker image prune -f
-            docker compose ps
+      - name: Deploy pe VM
+        run: |
+          set -e
+          cd ~/app
+          git fetch origin
+          git reset --hard origin/main
+          docker compose up -d --build --remove-orphans
+          docker image prune -f
+          docker compose ps
