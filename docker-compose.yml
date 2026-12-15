@@ -149,6 +149,7 @@ services:
     volumes:
       - monitoring_data:/var/lib/postgresql/data
 
+  # Replica 0 expune portul 8084 pentru frontend; ambele scriu in aceeasi DB.
   monitoring-service:
     build: ./monitoring-service
     container_name: monitoring_service_container
@@ -161,8 +162,53 @@ services:
       DB_PASSWORD: omniscient_pe_htb
       DB_NAME: Monitoring
       KAFKA_BROKER: kafka:9092
+      DEVICE_SERVICE_URL: http://device-service:8082
+      REPLICA_ID: "0"
     depends_on:
       - monitoring-db
+      - kafka
+      - device-service
+
+  monitoring-service-1:
+    build: ./monitoring-service
+    container_name: monitoring_service_1_container
+    restart: on-failure # CREATE TABLE concurent cu replica 0 poate esua la primul start
+    environment:
+      DB_HOST: monitoring-db
+      DB_PORT: 5432
+      DB_USER: laurentiu
+      DB_PASSWORD: omniscient_pe_htb
+      DB_NAME: Monitoring
+      KAFKA_BROKER: kafka:9092
+      DEVICE_SERVICE_URL: http://device-service:8082
+      REPLICA_ID: "1"
+    depends_on:
+      - monitoring-db
+      - kafka
+      - device-service
+
+  # --- LOAD BALANCER (simulator -> replici monitoring) ---
+  load-balancer:
+    build: ./load-balancer
+    container_name: load_balancer_container
+    ports:
+      - "8086:8086"
+    environment:
+      KAFKA_BROKER: kafka:9092
+      REPLICAS: "2"
+    depends_on:
+      - kafka
+
+  # --- WEBSOCKET SERVICE (alerte + chatbot suport) ---
+  websocket-service:
+    build: ./websocket-service
+    container_name: websocket_service_container
+    ports:
+      - "8085:8085"
+    environment:
+      KAFKA_BROKER: kafka:9092
+      JWT_SECRET: "DA_MI_10_SD_PROFU"
+    depends_on:
       - kafka
 
   # --- DEVICE DATA SIMULATOR ---

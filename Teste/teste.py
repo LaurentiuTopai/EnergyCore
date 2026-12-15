@@ -1,8 +1,10 @@
 import requests
 import json
 import random
+import os
+import sys
 
-BASE_URL = "http://localhost:8000"
+BASE_URL = os.getenv("BASE_URL", "http://localhost:8000")
 
 # Culori ANSI pentru consola
 GREEN = "\033[92m"
@@ -208,6 +210,8 @@ def run_tests():
         print(f"{RED}Teste Esuate   (FAILED): {failed_count}{RESET}")
     else:
         print(f"{GREEN}Toate testele au trecut cu succes! (0 esecuri){RESET}")
+    return failed_count
 
 if __name__ == "__main__":
-    run_tests()
+    # cod de iesire != 0 daca a picat ceva, ca sa pice si pipeline-ul CI
+    sys.exit(1 if run_tests() else 0)

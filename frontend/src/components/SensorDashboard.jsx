@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Activity, RefreshCw, Thermometer, Zap, AlertTriangle, CheckCircle, XCircle } from 'lucide-react';
 
-const MONITORING_URL = 'http://localhost:8084';
+const MONITORING_URL = `http://${window.location.hostname}:8084`;
 const REFRESH_INTERVAL = 5000; // 5 secunde
 
 const STATUS_CONFIG = {

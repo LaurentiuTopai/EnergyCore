@@ -1,0 +1,107 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  go:
+    name: Go (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api, auth-service, user-service, device-service, monitoring-service, load-balancer, websocket-service]
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.service }}/go.mod
+          cache-dependency-path: ${{ matrix.service }}/go.sum
+      - run: go vet ./...
+      - run: go test ./...
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - name: Build si pornire stack
+        run: docker compose up -d --build
+      - name: Asteapta API Gateway, auth si websocket
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf localhost:8000/api/health && curl -sf localhost:8085/health && \
+            curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8000/api/auth/login \
+              -H 'Content-Type: application/json' -d '{"email":"admin@gmail.com","password":"admin"}' | grep -q 200 && exit 0
+            sleep 5
+          done
+          echo "Stack-ul nu a pornit"; exit 1
+      - name: Teste integrare (Teste/teste.py)
+        run: python Teste/teste.py
+      - name: Health servicii noi
+        run: |
+          curl -sf localhost:8084/health
+          curl -sf localhost:8085/health
+          curl -sf localhost:8086/health
+      - name: Load balancer imparte trafic pe ambele replici
+        run: |
+          for i in $(seq 1 24); do
+            s=$(curl -s localhost:8086/stats); echo "$s"
+            echo "$s" | grep -q 'device-readings-0' && echo "$s" | grep -q 'device-readings-1' && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: Loguri la esec
+        if: failure()
+        run: docker compose logs --tail=80
+      - if: always()
+        run: docker compose down -v
+
+  deploy:
+    needs: [go, frontend, integration]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      VM_HOST: ${{ secrets.VM_HOST }}
+    steps:
+      - name: Skip (secretele VM nu sunt setate)
+        if: env.VM_HOST == ''
+        run: echo "VM_HOST lipseste, deploy sarit"
+      - if: env.VM_HOST != ''
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/app
+            git fetch --all
+            git reset --hard origin/main
+            docker compose up -d --build --remove-orphans
+            docker image prune -f
+            docker compose ps

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BarChart3, TrendingUp, Calendar, RefreshCw, Zap } from 'lucide-react';
 
-const MONITORING_URL = 'http://localhost:8084';
+const MONITORING_URL = `http://${window.location.hostname}:8084`;
 
 export default function EnergyChart({ user, serverUrl, showToast }) {
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);

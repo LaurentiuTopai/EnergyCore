@@ -13,7 +13,7 @@ import (
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "ok", "service": "monitoring-service"})
+	json.NewEncoder(w).Encode(map[string]string{"status": "ok", "service": "monitoring-service", "replica": replicaID()})
 }
 
 func getAllReadingsHandler(w http.ResponseWriter, r *http.Request) {

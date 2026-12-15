@@ -17,6 +17,10 @@ type KafkaMessage struct {
 	Timestamp string  `json:"timestamp"`
 }
 
+func replicaID() string {
+	return getEnv("REPLICA_ID", "0")
+}
+
 func getKafkaBroker() string {
 	return getEnv("KAFKA_BROKER", "localhost:9092")
 }
@@ -24,7 +28,8 @@ func getKafkaBroker() string {
 // startKafkaConsumer consuma topicul device-readings (energie)
 func startKafkaConsumer() {
 	broker := getKafkaBroker()
-	topic := "device-readings"
+	// Fiecare replica citeste doar topicul ei, alimentat de load-balancer
+	topic := "device-readings-" + replicaID()
 
 	fmt.Println("Asteptam Kafka sa fie disponibil...")
 	for i := 1; i <= 20; i++ {
@@ -40,7 +45,7 @@ func startKafkaConsumer() {
 	r := kafka.NewReader(kafka.ReaderConfig{
 		Brokers:        []string{broker},
 		Topic:          topic,
-		GroupID:        "monitoring-group",
+		GroupID:        "monitoring-group-" + replicaID(),
 		MinBytes:       1,
 		MaxBytes:       10e6,
 		CommitInterval: time.Second,
@@ -77,14 +82,16 @@ func startKafkaConsumer() {
 
 		if err := insertReading(km.DeviceID, km.EnergyKwh, ts); err != nil {
 			log.Printf("[DB] Eroare la salvarea citirii in DB: %v\n", err)
+			continue
 		}
+		checkOverconsumption(km.DeviceID, ts)
 	}
 }
 
 // startSensorConsumer consuma topicul sensor-states si salveaza starea senzorilor in DB
 func startSensorConsumer() {
 	broker := getKafkaBroker()
-	topic := "sensor-states"
+	topic := "sensor-states-" + replicaID()
 
 	// Mic delay pentru a nu concura cu energy consumer la startup-ul Kafka
 	time.Sleep(5 * time.Second)
@@ -92,7 +99,7 @@ func startSensorConsumer() {
 	r := kafka.NewReader(kafka.ReaderConfig{
 		Brokers:        []string{broker},
 		Topic:          topic,
-		GroupID:        "sensor-monitoring-group",
+		GroupID:        "sensor-monitoring-group-" + replicaID(),
 		MinBytes:       1,
 		MaxBytes:       10e6,
 		CommitInterval: time.Second,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Zap, LayoutDashboard, Network, ShieldCheck,
   Settings, BarChart3, ChevronDown, Bell, Search,
@@ -11,10 +11,13 @@ import AdminPanel from './components/AdminPanel';
 import ServerStatusModal from './components/ServerStatusModal';
 import Toast from './components/Toast';
 import EnergyChart from './components/EnergyChart';
+import SupportChat from './components/SupportChat';
+
+const WS_URL = `ws://${window.location.hostname}:8085/ws`;
 
 
 export default function App() {
-  const [serverUrl]     = useState('http://localhost:8000');
+  const [serverUrl]     = useState(`http://${window.location.hostname}:8000`);
   const [serverStatus, setServerStatus] = useState('checking');
   const [latency, setLatency]           = useState(null);
   const [isServerModalOpen, setIsServerModalOpen] = useState(false);
@@ -24,7 +27,44 @@ export default function App() {
   const [isLoading, setIsLoading]       = useState(false);
   const [sidebarOpen, setSidebarOpen]   = useState(false);
 
+  const [chatMessages, setChatMessages] = useState([]);
+  const [wsConnected, setWsConnected]   = useState(false);
+  const wsRef = useRef(null);
+
   const showToast = (type, title, message) => setToast({ type, title, message });
+
+  /* ---- Websocket: alerte supraconsum + chat suport ---- */
+  useEffect(() => {
+    if (!user?.token) return;
+    let closed = false;
+    let retry;
+    const connect = () => {
+      const ws = new WebSocket(`${WS_URL}?token=${encodeURIComponent(user.token)}`);
+      wsRef.current = ws;
+      ws.onopen = () => setWsConnected(true);
+      ws.onmessage = (e) => {
+        let msg;
+        try { msg = JSON.parse(e.data); } catch { return; }
+        if (msg.type === 'alert') {
+          showToast('warning', 'Supraconsum detectat',
+            `${msg.device_name || 'Dispozitiv #' + msg.device_id}: ${Number(msg.hourly_kwh).toFixed(2)} kWh in ora curenta (limita ${msg.max_kwh} kWh)`);
+        } else if (msg.type === 'chat') {
+          setChatMessages(m => [...m, { from: msg.from, text: msg.text }]);
+        }
+      };
+      ws.onclose = () => {
+        setWsConnected(false);
+        if (!closed) retry = setTimeout(connect, 3000);
+      };
+    };
+    connect();
+    return () => { closed = true; clearTimeout(retry); wsRef.current?.close(); };
+  }, [user?.token]);
+
+  const sendChat = (text) => {
+    setChatMessages(m => [...m, { from: 'me', text }]);
+    wsRef.current?.send(JSON.stringify({ type: 'chat', text }));
+  };
 
   /* ---- Server health check ---- */
   const checkServerConnection = useCallback(async (targetUrl = serverUrl) => {
@@ -95,6 +135,7 @@ export default function App() {
   const handleLogout = () => {
     ['token','user_email','user_id','user_role'].forEach(k => localStorage.removeItem(k));
     setUser(null);
+    setChatMessages([]);
     setActiveView('dashboard');
     showToast('info', 'Deconectat', 'Sesiunea a fost incheiata cu succes.');
   };
@@ -353,6 +394,8 @@ export default function App() {
         latency={latency}
         onCheckConnection={() => checkServerConnection()}
       />
+
+      <SupportChat messages={chatMessages} onSend={sendChat} connected={wsConnected} />
 
       <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
     </div>
