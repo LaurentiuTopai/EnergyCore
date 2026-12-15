@@ -86,23 +86,36 @@ jobs:
     needs: [go, frontend, integration]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    environment: production
+    concurrency: deploy-production
+    permissions:
+      id-token: write
+      contents: read
     env:
-      VM_HOST: ${{ secrets.VM_HOST }}
+      VM_USER: laurentiu
+      APP_DIR: /home/laurentiu/app
     steps:
-      - name: Skip (secretele VM nu sunt setate)
-        if: env.VM_HOST == ''
-        run: echo "VM_HOST lipseste, deploy sarit"
-      - if: env.VM_HOST != ''
-        uses: appleboy/ssh-action@v1.2.0
+      - uses: azure/login@v2
         with:
-          host: ${{ secrets.VM_HOST }}
-          username: ${{ secrets.VM_USER }}
-          key: ${{ secrets.VM_SSH_KEY }}
-          script: |
-            set -e
-            cd ~/app
-            git fetch --all
-            git reset --hard origin/main
-            docker compose up -d --build --remove-orphans
-            docker image prune -f
-            docker compose ps
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Porneste VM (daca e oprit)
+        run: az vm start -g "${{ vars.AZURE_RG }}" -n "${{ vars.AZURE_VM }}"
+
+      - name: Deploy pe VM
+        run: |
+          SCRIPT="set -e
+          sudo -u $VM_USER git -C $APP_DIR pull --ff-only
+          cd $APP_DIR && docker compose up -d --build --remove-orphans
+          docker image prune -f
+          echo DEPLOY_OK"
+
+          OUT=$(az vm run-command invoke \
+            -g "${{ vars.AZURE_RG }}" -n "${{ vars.AZURE_VM }}" \
+            --command-id RunShellScript \
+            --scripts "$SCRIPT" \
+            --query "value[0].message" -o tsv)
+          echo "$OUT"
+          echo "$OUT" | grep -q DEPLOY_OK
