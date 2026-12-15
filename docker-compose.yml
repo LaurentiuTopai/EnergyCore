@@ -153,6 +153,7 @@ services:
   monitoring-service:
     build: ./monitoring-service
     container_name: monitoring_service_container
+    restart: on-failure # CREATE TABLE concurent cu replica 1 poate esua la primul start
     ports:
       - "8084:8084"
     environment:

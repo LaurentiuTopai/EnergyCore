@@ -81,13 +81,7 @@ func balance(broker, topic string, replicas int, w *kafka.Writer) {
 	}
 }
 
-func main() {
-	broker := getEnv("KAFKA_BROKER", "localhost:9092")
-	replicas, err := strconv.Atoi(getEnv("REPLICAS", "2"))
-	if err != nil || replicas < 1 {
-		log.Fatal("REPLICAS invalid")
-	}
-
+func startBalancing(broker string, replicas int) {
 	// Asteapta Kafka (DialLeader creeaza si topicul daca lipseste)
 	for i := 1; i <= 20; i++ {
 		conn, err := kafka.DialLeader(context.Background(), "tcp", broker, inputTopics[0], 0)
@@ -100,11 +94,21 @@ func main() {
 	}
 
 	w := &kafka.Writer{Addr: kafka.TCP(broker), AllowAutoTopicCreation: true}
-	defer w.Close()
 
 	for _, t := range inputTopics {
 		go balance(broker, t, replicas, w)
 	}
+	select {} // writer-ul ramane deschis cat ruleaza goroutine-urile balance
+}
+
+func main() {
+	broker := getEnv("KAFKA_BROKER", "localhost:9092")
+	replicas, err := strconv.Atoi(getEnv("REPLICAS", "2"))
+	if err != nil || replicas < 1 {
+		log.Fatal("REPLICAS invalid")
+	}
+
+	go startBalancing(broker, replicas)
 
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
